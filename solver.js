@@ -118,27 +118,32 @@ function gearFor(t, T, i, pool, erMin, o = {}) {
   }
   const b = top[0]; if (!b) return null; const arts = b.pick.map((j, s) => P[s][j]); wear(t, i, arts); return { artifacts: arts, v: b.v, evals };
 }
-const wList = (k, usedW, o = {}) => { const ty = D.meta.C[k].w, best = {}; for (const w of D.acc.weapons) { if (!D.meta.W[w.key] || D.meta.W[w.key].w !== ty || (usedW && usedW.has(w.id)) || (w.level < 70 && !o.low)) continue; const q = best[w.key]; if (!q || w.level > q.level || (w.level === q.level && w.refinement > q.refinement)) best[w.key] = w; } return Object.values(best); };
+const inSeason = o => { const v = o && o.ver, U = root.Teams; return !v || !U ? null : { w: k => U.out.weapon(k, v), a: k => U.out.set(k, v), c: k => U.out.char(k, v) }; };
+const wList = (k, usedW, o = {}) => { const all = wAll(k, usedW, o), S = inSeason(o), u = o.real && root.Teams && root.Teams.uses[k], a = S ? all.filter(w => S.w(w.key)) : all, b = u ? a.filter(w => u.has(w.key) || SIG[k] === w.key) : a; return b.length ? b : a.length ? a : all; };
+const wAll = (k, usedW, o = {}) => { const ty = D.meta.C[k].w, best = {}; for (const w of D.acc.weapons) { if (!D.meta.W[w.key] || D.meta.W[w.key].w !== ty || (usedW && usedW.has(w.id)) || (w.level < 70 && !o.low)) continue; const q = best[w.key]; if (!q || w.level > q.level || (w.level === q.level && w.refinement > q.refinement)) best[w.key] = w; } return Object.values(best); };
 const asW = w => ({ id: w.id, key: w.key, level: w.level, ascension: w.ascension, refinement: w.refinement });
 const score = (t, T, o) => { setRes(t, o.res); wearAll(t, T); const v = t.total(); let p = 1; T.members.forEach((m, i) => { const e = t.v[t.er[i]] * 100, n = o.er && o.er[m.key] !== undefined ? o.er[m.key] : erOf(m.key, T.user ? m.key === T.active : i === 0); if (e < n) p *= Math.max(.5, 1 - 1.2 * (n - e) / 100); }); return v * p; };
 // weapons and artifacts for the listed members; pieces in used stay where they are
+const loc = k => k.startsWith('Traveler') ? 'Traveler' : k, home = (k, id) => { const w = D.acc.weapons.find(x => x.id === id); return !!w && w.location === loc(k); };
 function gearTeam(keys, o = {}) {
-  const usedA = new Set(o.usedA), usedW = new Set(o.usedW), G = {}, order = o.only || keys;
+  const usedA = new Set(o.usedA), usedW = new Set(o.usedW), G = {}, order = o.only || keys, SS = inSeason(o);
   for (const k of keys) { const b = (o.gear && o.gear[k]) || D.build[k]; if (b) G[k] = { weapon: b.weapon, artifacts: b.artifacts, over: b.over }; }
   let T = o.base ? fromPage(o.base, G) : build(keys, G, { ...o, lite: 1 }); if (!T) return null;
   keys.forEach((k, i) => { G[k] ??= { weapon: T.members[i].weapon, artifacts: T.members[i].artifacts }; });
   const locked = k => { const a = new Set(usedA), w = new Set(usedW); for (const j of keys) if (j !== k && G[j] && G[j].set) { G[j].artifacts.forEach(p => a.add(p.id)); w.add(G[j].weapon.id); } return { a, w }; };
   if (o.only) for (const k of keys) if (!o.only.includes(k)) G[k].set = 1;
   for (let pass = 0; pass < (o.passes || 2); pass++) for (const k of order) {
-    const i = keys.indexOf(k), lead = o.base ? k === o.base.active : i === 0, { a, w } = locked(k), pool = D.acc.artifacts.filter(p => !a.has(p.id)), er = o.er && o.er[k] !== undefined ? o.er[k] : erOf(k, lead);
-    let W = o.weapon === false ? [] : wList(k, w), cur = G[k] && G[k].weapon; if (cur && w.has(cur.id)) cur = null;
+    const i = keys.indexOf(k), lead = o.base ? k === o.base.active : i === 0, { a, w } = locked(k), pool = D.acc.artifacts.filter(p => !a.has(p.id) && (!SS || SS.a(p.setKey))), er = o.er && o.er[k] !== undefined ? o.er[k] : erOf(k, lead);
+    let W = o.weapon === false ? [] : wList(k, w, { ver: o.ver, real: o.real }), cur = G[k] && G[k].weapon; if (cur && (w.has(cur.id) || (SS && !SS.w(cur.key)))) cur = null; if (!cur && W.length && !(!pass || o.deep)) cur = asW(W[0]);
     const tryW = x => { T.members[i].weapon = x; refit(T); const t = compile(T); setRes(t, o.res); wearAll(t, T); return t; };
     let rank;
     if (!W.length || (pass && !o.deep)) rank = [cur || T.members[i].weapon]; else {
-      rank = W.map(asW).map(x => { const t = tryW(x); return [x, score(t, T, o)]; }).sort((p, q) => q[1] - p[1]); rank = rank.filter(r => r[1] > rank[0][1] * .93).slice(0, 2).map(r => r[0]);
+      rank = W.map(asW).map(x => { const t = tryW(x); return [x, score(t, T, o) * (o.real && home(k, x.id) ? 1.02 : 1)]; }).sort((p, q) => q[1] - p[1]); rank = rank.filter(r => r[1] > rank[0][1] * .93).slice(0, 2).map(r => r[0]);
     }
     let best = null;
     for (const x of rank) { const t = tryW(x), g = gearFor(t, T, i, pool, er, { nsets: o.nsets || (i ? 3 : 5) }); if (g && (!best || g.v > best.v)) best = { ...g, weapon: x }; }
+    // what they already wear stays on when it is within 2%, so fewer pieces have to move
+    if (best && o.real) { const own = D.acc.artifacts.filter(p => p.location === loc(k)); if (own.length === 5 && own.every(p => !a.has(p.id) && (!SS || SS.a(p.setKey))) && new Set(own.map(p => p.slotKey)).size === 5) { const t = tryW(best.weapon), at = l => { wear(t, i, l); t.run(t.all); let v = 0; for (const [n, q] of t.hits) v += t.v[n] * q; const e = t.v[t.er[i]] * 100; return e < er ? v * Math.max(.2, 1 - 2.5 * (er - e) / 100) : v; }, v0 = at(best.artifacts), v1 = at(own); if (v1 > v0 * .98) best = { ...best, artifacts: own }; } }
     if (!best) { G[k] = { ...G[k], weapon: rank[0], artifacts: [], set: 1 }; } else G[k] = { ...G[k], weapon: best.weapon, artifacts: best.artifacts, set: 1 };
     T.members[i].weapon = G[k].weapon; T.members[i].artifacts = G[k].artifacts; refit(T);
   }
@@ -162,7 +167,8 @@ function profile(T, t) {                          // what this team brings to a 
   return { rage: rage / L, rate, hits, lunarHits, scE: c.sc ? scE : 0, by, els, phec: c.phec, mainEl: c.mainEl, st: !!c.stellar, stellar: c.stellar ? stD / tot : 0, lunar: lunD / tot, ns: keys.some(k => NATLAN.includes(k)), gleam: keys.filter(k => MOON.includes(k)).length > 1, ec: c.els.has('hydro') && c.els.has('electro'), bloom: c.els.has('dendro') && c.els.has('hydro'), plunge: ['Xiao', 'Varesa'].includes(keys[0]), heal: c.heal, shield: keys.map(k => SHIELDER[k]).find(Boolean) || '', ench: keys.some(k => YANG.includes(k)) && keys.some(k => YIN.includes(k)), blunt: ['claymore'].includes(D.meta.C[keys[0]].w), app: e => Math.min(1.7, app(e)) };
 }
 // plays one fight phase by phase; the main character's burst waits for openings
-function fight(b, T, eff = .9, mult = 1) {
+function fight(b, T, eff = .9, mult = 1, X = root.Teams && root.Teams.fix ? root.Teams.fix(T.members.map(m => m.key), b.m) : { k: 1 }) {
+  eff *= X.k;
   const t = compile(T); wearAll(t, T); const memo = {}, LIM = 600, R0 = { all: 10, ...(b.res || {}) }; setRes(t, R0); const p = profile(T, t), seg = [], len = T.duration, field = (R.MAIN[T.members[0].key] || { field: 12 }).field, ALIGN = .7, el = T.members.map(m => D.meta.C[m.key].e);
   const d = res => { const k = JSON.stringify(res); if (!memo[k]) { setRes(t, res); t.total(); const q = t.shares(), e = eff * mult / len, by = {}; q.forEach((v, i) => by[el[i]] = (by[el[i]] || 0) + v * e); memo[k] = { m: q[0] * e, s: q.slice(1).reduce((x, y) => x + y, 0) * e, by }; } return memo[k]; };
   const F = { max: +b.hp, hp: +b.hp, s: 0, LIM, p, R: R0, scale: 1, note: '', debt: 0, on: () => F.hp > 1 && F.s < LIM,
@@ -178,6 +184,9 @@ function fight(b, T, eff = .9, mult = 1) {
     ward(u, e, l, cap = 999, res) { const x = Math.min(cap, u / Math.max(.05, F.rate(e))); return F.wait(x, 'ward', l, 1, res); },
     lose(f) { if (F.hp > 1) F.hp = Math.min(F.max, F.hp - f * F.max); }, revive(f) { F.hp = f * F.max; F.max = F.max * Math.max(1, f); },
     domIn: res => Object.entries(d(res).by).sort((x, y) => y[1] - x[1])[0][0], miss(m) { F.note = m; }, never(m) { F.note = m; F.s = LIM; } };
+  if (X.plain) {                              // people have cleared this boss with these four: total damage against total HP, with the phases stretched over it
+    const q = d(R0), s = Math.min(LIM, F.hp / Math.max(1, q.m + q.s)); const m = fight(b, T, eff / X.k, mult, { k: X.also || X.k }); if (X.also && m.t > s) return m;
+    return { t: s, seg: m.t < 595 ? m.seg.map(z => [z[0], +(z[1] * s / m.t).toFixed(1), +(z[2] * s / m.t).toFixed(1), z[3]]) : [['norm', 0, +s.toFixed(1), 'Fight']], note: '' }; }
   root.Bosses.M[b.m].run(F); if (F.hp > 1) F.s = LIM;
   return { t: Math.min(LIM, F.s), seg: seg.map(q => [q[0], +q[1].toFixed(1), +q[2].toFixed(1), q[3]]).slice(0, 24), note: F.note };
 }
@@ -188,14 +197,34 @@ const FOCUS = { shell: { cryo: -30 }, sweeper: { all: 30, cryo: -30 }, lion: { a
 /* ---------- every team on the account ---------- */
 const valid = keys => !!R.build(keys, D.acc, D.meta, undefined, null, { allSets: 1, dry: 1 });
 const total = (keys, o) => { const T = build(keys, D.build, o); if (!T) return 0; const t = compile(T); setRes(t); wearAll(t, T); T.tot = t.total(); return T; };
-function bestBuild(k, isMain) {                  // the strongest set this character could wear if they had first pick
+const built = () => new Set([...R.mains(D.acc), ...R.sups(D.acc)]), front = (ids, has) => ids.filter(m => R.MAIN[m] && ids.every(j => j === m || R.SUP[j]) && (!has || has.has(m))).map(m => [m, ...ids.filter(j => j !== m)]).filter(l => R.ok(l, D.meta));
+function homes(k, o = {}) {                      // the two most logged line-ups on this account that use this character, with different characters on the field if possible
+  if (!root.Teams) return []; const has = built(), v = o.ver ? parseFloat(o.ver) : 99, l = []; has.add(k); for (const t of root.Teams.LIST) { if (!t.keys.includes(k) || !t.keys.every(q => has.has(q))) continue; let n = 0; for (const r of t.runs) if (r.v <= v) n += r.f ? .25 * r.n : r.n; if (n) l.push([n, t]); }
+  l.sort((a, b) => b[0] - a[0]); const out = []; for (const [, t] of l) { const f = front(t.keys)[0]; if (!f || (out.length && out[0][0] === f[0] && f[0] !== k)) continue; out.push(f); if (out.length > 1) break; } return out;
+}
+function bestBuild(k, isMain, o = {}) {
+  const one = l => { const g = gearTeam(l, { only: [k], passes: 1, lite: 1, loose: 1, ver: o.ver, real: o.real, gear: Object.fromEntries(l.map(q => [q, null])) }); return g && g.gear[k]; }, H = o.real ? homes(k, o).map(one).filter(Boolean) : [], own = worn(k, o), same = (a, b) => a.weapon.id === b.weapon.id && a.artifacts.every(x => b.artifacts.some(y => y.id === x.id));
+  const first = H[0] || pairBuild(k, isMain, o); if (!first) return null; const alt = []; for (const x of [H[1], own]) if (x && ![first, ...alt].some(y => same(x, y))) alt.push(x); return { ...first, alt };
+}
+function worn(k, o = {}) { const l = loc(k), S = inSeason(o), w = D.acc.weapons.find(x => x.location === l && D.meta.W[x.key] && x.level >= 70), a = D.acc.artifacts.filter(x => x.location === l); return w && a.length === 5 && new Set(a.map(x => x.slotKey)).size === 5 && (!S || (S.w(w.key) && a.every(x => S.a(x.setKey)))) ? { weapon: asW(w), artifacts: a } : null; }
+// which of each member's builds suits this line-up best
+function choose(keys) {
+  const pick = keys.map(() => 0), at = p => Object.fromEntries(keys.map((k, i) => [k, p[i] ? D.build[k].alt[p[i] - 1] : D.build[k]])); if (!keys.every(k => D.build[k])) return null; const val = p => { const T = build(keys, at(p), { lite: 1 }); if (!T) return 0; const t = compile(T); setRes(t); wearAll(t, T); return t.total() / T.duration; };
+  let v = val(pick); keys.forEach((k, i) => (D.build[k].alt || []).forEach((_, j) => { const p = pick.slice(); p[i] = j + 1; const x = val(p); if (x > v * 1.003) { v = x; pick[i] = j + 1; } })); return pick;
+}
+// limited five-stars in a line-up, counted the way stygian.moe does: every copy of a character and of a weapon is one
+const LIMC = k => D.meta.C[k].r === 5 && !k.startsWith('Traveler') && !STD.includes(k), STWP = /^(Skyward|AmosBow|LostPrayer|WolfsGravestone|AquilaFavonia|PrimordialJadeWingedSpear|QuantumCatalyst|ExaiphanesBlade)/;
+const spend = (keys, gear) => keys.reduce((q, k) => { const c = D.acc.characters.find(x => x.key === k), w = gear && gear[k] && gear[k].weapon; return q + (LIMC(k) ? 1 + (c ? c.constellation : 0) : 0) + (w && D.meta.W[w.key].r === 5 && !STWP.test(w.key) ? w.refinement : 0); }, 0);
+const wearing = (keys, g) => g && g.some(Boolean) ? { ...D.build, ...Object.fromEntries(keys.map((k, i) => [k, g[i] && D.build[k] && (D.build[k].alt || [])[g[i] - 1] || D.build[k]])) } : D.build;
+function pairBuild(k, isMain, o = {}) {                  // the strongest set this character could wear if they had first pick
   const mains = R.mains(D.acc), tries = isMain ? [[k]] : mains.map(m => [m, k]).filter(l => l[0] !== k && valid(l)); let keys = tries[0];
   if (isMain) { let b = 0; for (const s of R.sups(D.acc)) if (s !== k && valid([k, s])) { const T = build([k, s], null, { lite: 1 }); if (!T) continue; const t = compile(T); setRes(t); wearAll(t, T); const v = t.total(); if (v > b) { b = v; keys = [k, s]; } } if (!keys || !valid(keys)) keys = [k]; }
   else if (tries.length) { let b = 0; for (const l of tries.slice(0, 18)) { const a = build([l[0]], null, { loose: 1, lite: 1 }), T = build(l, null, { lite: 1 }); if (!T || !a) continue; const t = compile(T); setRes(t); wearAll(t, T); const v = t.total() / T.duration, ta = compile(a); setRes(ta); wearAll(ta, a); const g = v / (ta.total() / a.duration + 1); if (g > b) { b = g; keys = l; } } }
-  if (!keys) return null; const g = gearTeam(keys, { only: [k], passes: 1, lite: 1, loose: 1, gear: Object.fromEntries(keys.map(q => [q, null])) }); return g && g.gear[k];
+  if (!keys) return null; const g = gearTeam(keys, { only: [k], passes: 1, lite: 1, loose: 1, ver: o.ver, real: o.real, gear: Object.fromEntries(keys.map(q => [q, null])) }); return g && g.gear[k];
 }
 function scan(main, o = {}, step) {
   const S = R.sups(D.acc).filter(k => k !== main), need = R.MAIN[main].need || [], lite = { lite: 1 }, ln = Math.log;
+  if (o.only) { let c = 0; for (let i = 0; i < S.length; i++) for (let j = i + 1; j < S.length; j++) for (let k = j + 1; k < S.length; k++) { const l = [S[i], S[j], S[k]]; if ((!need.length || need.every(x => l.includes(x))) && R.ok([main, ...l], D.meta)) c++; } return finish(main, S, [], c, o, step, 0); }
   const T0 = total([main], { ...lite, loose: 1 }), one = {}, two = {}; let n = 0, exact = 0;
   for (const k of S) { const T = total([main, k], { ...lite, loose: 1 }); one[k] = T && T.tot ? ln(T.tot) : ln(T0.tot); step && step(.12 * ++n / S.length); }
   const rank = S.slice().sort((a, b) => one[b] - one[a]), wide = new Set([...rank.slice(0, o.wide || 24), ...S.filter(k => ['Odette', 'Anastasya', 'Columbina', 'Furina', 'Bennett', 'Sucrose', 'YaeMiko', 'Ineffa', ...need].includes(k))]);
@@ -208,9 +237,12 @@ function scan(main, o = {}, step) {
     const [a, b, c] = l, e = pair(a, b) + pair(a, c) + pair(b, c) - one[a] - one[b] - one[c] + t0, dur = Math.max(R0.t, R0.field + R.SUP[a].t + R.SUP[b].t + R.SUP[c].t + .5);
     const hi = Math.max(pair(a, b), pair(a, c), pair(b, c)); list.push({ keys, e: Math.min(e, hi + 1.1) - ln(dur) });
   }
-  list.sort((a, b) => b.e - a.e); const pick = spread(list, o.top || 70, 6), out = [], have = new Set(pick.map(p => p.keys.slice().sort().join())); let q = 0;
+  list.sort((a, b) => b.e - a.e); return finish(main, S, spread(list, o.top || 70, 6), count, o, step, .62);
+}
+function finish(main, S, pick, count, o, step, from) {
+  const out = [], have = new Set(pick.map(p => p.keys.slice().sort().join())), R0 = R.MAIN[main]; let q = 0;
   for (const t of root.Teams ? root.Teams.LIST : []) if (t.keys.includes(main) && t.keys.every(k => k === main || S.includes(k)) && !have.has(t.keys.slice().sort().join())) { const keys = [main, ...t.keys.filter(k => k !== main)]; if (R.ok(keys, D.meta)) pick.push({ keys }); }
-  for (const c of pick) { const T = build(c.keys, D.build, {}); step && step(.62 + .38 * ++q / pick.length); if (!T) continue; const t = compile(T); setRes(t); wearAll(t, T); const r = { keys: c.keys, dps: Math.round(t.total() / T.duration), dur: T.duration, sus: T.sustain ? 1 : 0 }; if (o.bosses) r.t = times(c.keys, o); out.push(r); }
+  for (const c of pick) { const g = root.Teams && root.Teams.level(c.keys) >= 2 ? choose(c.keys) : null, T = build(c.keys, wearing(c.keys, g), {}); step && step(from + (1 - from) * ++q / pick.length); if (!T) continue; const t = compile(T); setRes(t); wearAll(t, T); const r = { keys: c.keys, dps: Math.round(t.total() / T.duration), dur: T.duration, sus: T.sustain ? 1 : 0 }; if (g && g.some(Boolean)) r.g = g; if (o.bosses) r.t = times(c.keys, o); out.push(r); }
   out.sort((a, b) => b.dps - a.dps); return { main, count, src: R0.src, teams: out };
 }
 function spread(l, n, per) {                     // the leaders, plus leaders without each popular partner, so three teams can be split
@@ -220,25 +252,26 @@ function spread(l, n, per) {                     // the leaders, plus leaders wi
   for (const k of pop) { add(x => !x.keys.includes(k), per); for (const j of pop) if (j > k) add(x => !x.keys.includes(k) && !x.keys.includes(j), 2); }
   add(x => R.sustain(x.keys), 12); return [...keep];
 }
-const times = (keys, o) => { const T = build(keys, D.build, { enemy: enemyOf(o), lite: keys[0] === 'Xiao' ? 1 : 0 }); return T ? o.bosses.map(b => +fight(b, T, o.eff).t.toFixed(1)) : null; };
+const times = (keys, o, g) => { const T = build(keys, wearing(keys, g), { enemy: enemyOf(o), lite: keys[0] === 'Xiao' ? 1 : 0 }); return T ? o.bosses.map(b => +fight(b, T, o.eff).t.toFixed(1)) : null; };
 
 /* ---------- three teams, nothing shared ---------- */
-function split(found, o) {
-  for (const lo of o.real ? [[2, 2, 2], [1, 2, 2], [2, 1, 2], [2, 2, 1], [1, 1, 1], [0, 0, 0]] : [[0, 0, 0]]) { const r = split1(found, o, lo); if (r.length) return r; } return [];
-}
+// every line-up arrives with t (time per boss), p (how much people use it there), ch (clears at this investment or less) and mine (your own clear, in seconds)
+function split(found, o) { for (const lo of o.real ? [3, 1.5, .8, .3, 0] : [0]) { const r = split1(found, o, lo); if (r.length) return r; } return []; }
+const reach = (t, ch, mine) => Math.min(mine || 999, t);
 function split1(found, o, lo) {
-  const W = o.real ? [1.6, 1.35, 1.14, 1.05, 1] : [1.03, 1.02, 1.01, 1, 1], pool = found.flatMap(f => f.teams.filter(t => t.t && (!o.sustain || t.sus)).map(t => ({ ...t }))), cost = (t, l, n) => (t + Math.max(0, t - 105) * 2) * W[l] + n * (o.nw || 0), by = {};
-  const L = o.bosses.map((b, i) => pool.map(t => ({ keys: t.keys, lv: t.lv ? t.lv[i] : 0, c: cost(t.t[i], t.lv ? t.lv[i] : 0, t.nw ? t.nw.length : 0), t: t.t[i] })).filter(x => x.t < 590 && x.lv >= lo[i]).sort((a, b) => a.c - b.c).slice(0, 420)); if (L.some(l => !l.length)) return [];
-  const id = {}; let bit = 0; const mask = ks => { let a = 0, b = 0; for (const k of ks) { const n = id[k] ??= bit++; n < 30 ? a |= 1 << n : b |= 1 << (n - 30); } return [a, b]; }; L.forEach(l => l.forEach(x => x.m = mask(x.keys)));
-  const hit = (a, b) => (a[0] & b[0]) | (a[1] & b[1]); let best = Infinity; const m2 = L[2][0].c, m1 = L[1][0].c, cut = () => best * 1.45;
-  for (const a of L[0]) { if (a.c + m1 + m2 > cut()) break; for (const b of L[1]) { if (a.c + b.c + m2 > cut()) break; if (hit(a.m, b.m)) continue; const u = [a.m[0] | b.m[0], a.m[1] | b.m[1]]; for (const d of L[2]) { const c = a.c + b.c + d.c; if (c > cut()) break; if (hit(u, d.m)) continue; const k = [a, b, d].map(x => x.keys[0]).join(), z = by[k] ??= []; if (z.length < 2 || c < z[1].c) { z.push({ c, teams: [a.keys, b.keys, d.keys] }); z.sort((x, y) => x.c - y.c); z.length = Math.min(2, z.length); } if (c < best) best = c; break; } } }
+  const pool = found.flatMap(f => f.teams.filter(t => t.t && (!o.sustain || t.sus))), doubt = p => o.real ? .5 * Math.exp(-p / 2.2) : .02 * Math.exp(-p / 2.2), by = {}, floor = o.skin ? 0 : 92, goal = o.skin ? 60 : 105;
+  const cost = (t, i) => { const x = reach(t.t[i], t.ch ? t.ch[i] : 0, t.mine && t.mine[i]); return (Math.max(floor, x) + Math.max(0, x - goal) * 2) * (1 + (t.mine && t.mine[i] ? 0 : doubt(t.p ? t.p[i] : 0))) + (t.nw ? t.nw.length : 0) * (o.nw || 0); };
+  const L = o.bosses.map((b, i) => pool.filter(t => t.t[i] < 590 && ((t.p ? t.p[i] : 0) >= lo || (t.mine && t.mine[i]))).map(t => ({ keys: t.keys, c: cost(t, i), t: t.t[i] })).sort((a, b) => a.c - b.c).slice(0, 420)); if (L.some(l => !l.length)) return [];
+  const id = {}; let bit = 0; const mask = ks => { const m = [0, 0, 0, 0]; for (const k of ks) { const n = id[k] ??= bit++; m[Math.floor(n / 30)] |= 1 << (n % 30); } return m; }; L.forEach(l => l.forEach(x => x.m = mask(x.keys)));
+  const hit = (a, b) => (a[0] & b[0]) | (a[1] & b[1]) | (a[2] & b[2]) | (a[3] & b[3]); let best = Infinity; const m2 = L[2][0].c, m1 = L[1][0].c, cut = () => best * 1.45;
+  for (const a of L[0]) { if (a.c + m1 + m2 > cut()) break; for (const b of L[1]) { if (a.c + b.c + m2 > cut()) break; if (hit(a.m, b.m)) continue; const u = a.m.map((x, q) => x | b.m[q]); for (const d of L[2]) { const c = a.c + b.c + d.c; if (c > cut()) break; if (hit(u, d.m)) continue; const k = [a, b, d].map(x => x.keys[0]).join(), z = by[k] ??= []; if (z.length < 2 || c < z[1].c) { z.push({ c, teams: [a.keys, b.keys, d.keys] }); z.sort((x, y) => x.c - y.c); z.length = Math.min(2, z.length); } if (c < best) best = c; break; } } }
   return Object.values(by).flat().sort((a, b) => a.c - b.c).slice(0, o.keep || 10);
 }
 function gearPlan(teams, o) {                     // hand out weapons and artifacts across three teams, hardest fight first
   const G = [], order = [0, 1, 2].map(i => [i, (times(teams[i], o) || [])[i] || 999]).sort((a, b) => b[1] - a[1]).map(x => x[0]);
   for (let pass = 0; pass < 2; pass++) for (const i of order) {
     const usedA = [], usedW = []; G.forEach((g, j) => { if (g && j !== i) for (const k of g.keys) { g.gear[k].artifacts.forEach(a => usedA.push(a.id)); usedW.push(g.gear[k].weapon.id); } });
-    const prev = G[i], g = gearTeam(teams[i], { usedA, usedW, res: mainRes(o.bosses[i]), enemy: enemyOf(o, i), gear: prev ? prev.gear : null, passes: pass ? 1 : 2 }); if (!g) return null;
+    const prev = G[i], g = gearTeam(teams[i], { usedA, usedW, res: mainRes(o.bosses[i]), enemy: enemyOf(o, i), ver: o.ver, real: o.real, gear: prev ? prev.gear : null, passes: pass ? 1 : 2 }); if (!g) return null;
     const f = fight(o.bosses[i], g.T, o.eff); if (prev && prev.t <= f.t) continue; G[i] = { ...g, nw: teams[i].filter(k => (o.fresh || []).includes(k)), t: f.t, seg: f.seg, note: f.note };
   }
   return G;
@@ -274,7 +307,7 @@ function farm(T, i, dom, weeks, o, start = 0) {
 function upgrade(g, b, o) {                       // cheapest list of upgrades that makes this team fit the time limit
   const keys = g.keys, res = mainRes(b), gear = Object.fromEntries(keys.map(k => [k, { ...g.gear[k], over: { ...(g.gear[k].over || {}) } }])), en = { enemy: o.enemy, lite: quick(keys) };
   const mk = () => build(keys, gear, en), val = T => { const t = compile(T); setRes(t, res); wearAll(t, T); return Math.log(t.total()); };
-  let T = mk(); const T0 = T, E = o.eff * match(g, T0, res, o), need0 = gap(b, T, E, o.limit), steps = [], goal = Math.log(need0), nw = g.nw || []; if (need0 <= 1.0001) { const u = { need: 1, steps, reached: true, t: fight(b, T, E).t, resin: 0, dps0: g.dps, dps: g.dps }; if (nw.length) u.buy = { items: nw.map(k => ({ type: 'char', who: k, n: 1, dps: g.dps, t: u.t })), after: { resin: 0, steps: [], reached: true, t: u.t } }; return u; }
+  let T = mk(); const T0 = T, E = o.eff * match(g, T0, res, o), need0 = gap(b, T, E, o.limit), steps = [], goal = Math.log(need0), nw = g.nw || []; if (need0 <= 1.0001) { const u = { need: 1, lim: o.limit, steps, reached: true, t: fight(b, T, E).t, resin: 0, dps0: g.dps, dps: g.dps }; if (nw.length) u.buy = { items: nw.map(k => ({ type: 'char', who: k, n: 1, dps: g.dps, t: u.t })), after: { resin: 0, steps: [], reached: true, t: u.t } }; return u; }
   let base = val(T), farmed = 0, resin = 0; const own = k => T.members[keys.indexOf(k)], C0 = D.meta.C, F = {};
   const withOver = (k, x, fn) => { const old = gear[k]; gear[k] = { ...old, ...(x.weapon ? { weapon: x.weapon } : {}), over: { ...old.over, ...(x.over || {}) } }; const r = fn(mk()); if (!x.keep) gear[k] = old; return r; };
   const opts = () => { const l = [];
@@ -282,7 +315,7 @@ function upgrade(g, b, o) {                       // cheapest list of upgrades t
       for (const q of ['auto', 'skill', 'burst']) { const lv = m.talent[q]; if (lv < cap) l.push({ id: k + q + lv, type: 'talent', who: k, talent: q, from: lv, to: lv + 1, crown: lv === 9, resin: talentCost(lv), x: { over: { talent: { ...m.talent, [q]: lv + 1 } } } }); }
       if (m.level < 90) { const to = m.level < 80 ? 80 : 90; l.push({ id: k + 'lv' + to, type: 'level', who: k, from: m.level, to, resin: levelCost(m, to), x: { over: { level: to, ascension: to === 90 ? 6 : 5 } } }); }
       if (m.weapon.level < 90) l.push({ id: k + 'w', type: 'weapon', who: k, weapon: m.weapon.key, from: m.weapon.level, to: 90, resin: weaponCost(m.weapon, D.meta.W[m.weapon.key].r), x: { weapon: { ...m.weapon, level: 90, ascension: 6 } } });
-      for (const w of wList(k, o.usedW, { low: 1 })) if (w.level < 90 && w.key !== m.weapon.key && D.meta.W[w.key].r >= 4 && !keys.some(j => gear[j].weapon.id === w.id)) l.push({ id: k + w.key, type: 'weapon', who: k, weapon: w.key, wid: w.id, swap: 1, from: w.level, to: 90, resin: weaponCost(w, D.meta.W[w.key].r), x: { weapon: { ...asW(w), level: 90, ascension: 6 } } });
+      for (const w of wList(k, o.usedW, { low: 1, ver: o.ver, real: o.real })) if (w.level < 90 && w.key !== m.weapon.key && D.meta.W[w.key].r >= 4 && !keys.some(j => gear[j].weapon.id === w.id)) l.push({ id: k + w.key, type: 'weapon', who: k, weapon: w.key, wid: w.id, swap: 1, from: w.level, to: 90, resin: weaponCost(w, D.meta.W[w.key].r), x: { weapon: { ...asW(w), level: 90, ascension: 6 } } });
     } return l; };
   const gainOf = q => withOver(q.who, q.x, T2 => val(T2)) - base, memo = {};
   // artifacts: one domain per member, a week at a time
@@ -302,7 +335,7 @@ function upgrade(g, b, o) {                       // cheapest list of upgrades t
   // join repeated steps
   const out = []; for (const s of steps) { const p = out.find(q => q.type === s.type && q.who === s.who && (s.type === 'farm' ? q.dom === s.dom : s.type === 'talent' ? q.talent === s.talent : false)); if (p) { p.resin += s.resin; p.gain += s.gain; if (s.type === 'farm') p.weeks++; else { p.to = s.to; p.crown = p.crown || s.crown; } } else out.push({ ...s, ...(s.type === 'farm' ? { weeks: 1 } : {}) }); }
   const t = fight(b, T, E, Math.exp(farmed)).t; let c = 0; out.forEach((q, i) => { c += q.gain; q.dps = Math.round(g.dps * Math.exp(c)); q.t = i === out.length - 1 ? t : fight(b, T0, E, Math.exp(c)).t; });
-  const u = { need: need0, steps: out, reached: t <= o.limit + .5, t, resin, dps0: g.dps, dps: out.length ? out[out.length - 1].dps : g.dps };
+  const u = { need: need0, lim: o.limit, steps: out, reached: t <= o.limit + .5, t, resin, dps0: g.dps, dps: out.length ? out[out.length - 1].dps : g.dps };
   if (o.pull && o.pull !== 'none') u.buy = buy(g, b, o, u); return u;
 }
 /* constellations, weapons and new characters */
@@ -312,19 +345,20 @@ const RAISE = 4700;                              // resin to bring a new charact
 const quick = keys => keys[0] === 'Xiao' ? 1 : 0;
 function match(g, T0, res, o) { if (!T0.lite) return 1; const F = build(g.keys, g.gear, { enemy: o.enemy }), sum = T => { const t = compile(T); setRes(t, res); wearAll(t, T); return t.total(); }; return F ? sum(F) / sum(T0) : 1; }
 function shop(g, b, o) {                          // what can be bought for this team, and what it adds
+  const SS = inSeason(o);
   const keys = g.keys, res = mainRes(b), en = { enemy: o.enemy, lite: quick(keys) }, M = D.meta, whale = o.pull === 'whale', cs = (o.ban || {}).c || [], ws = (o.ban || {}).w || [], gear = Object.fromEntries(keys.map(k => [k, { ...g.gear[k], over: { ...(g.gear[k].over || {}) } }]));
   const mk = () => build(keys, gear, en), val = T => { const t = compile(T); setRes(t, res); wearAll(t, T); return Math.log(t.total()); }, own = new Set(D.acc.weapons.map(w => w.key));
   const put = q => { const x = gear[q.who]; gear[q.who] = q.type === 'sig' ? { ...x, weapon: { id: 'new-' + q.weapon, key: q.weapon, level: 90, ascension: 6, refinement: 1 } } : { ...x, over: { ...x.over, constellation: q.to } }; return x; };
   const S = { gear, T: mk(), sum: 0, put, mk }; S.base = val(S.T); S.eff = o.eff * match({ keys, gear }, S.T, res, o);
   S.list = () => { const l = []; keys.forEach((k, i) => { const m = S.T.members[i];
       if (M.C[k].r === 5 && !k.startsWith('Traveler') && !STD.includes(k) && (whale || cs.includes(k))) for (let j = m.constellation + 1; j < 7; j++) l.push({ type: 'con', who: k, from: m.constellation, to: j, n: j - m.constellation });
-      for (const w in M.W) if (M.W[w].r === 5 && M.W[w].w === M.C[k].w && !own.has(w) && !STW.test(w) && w !== m.weapon.key && !keys.some(z => gear[z].weapon.key === w) && (whale ? SIG[k] === w || i === 0 || g.share[i] > .15 : ws.includes(w))) l.push({ type: 'sig', who: k, weapon: w, n: 1 }); });
+      for (const w in M.W) if (M.W[w].r === 5 && M.W[w].w === M.C[k].w && !own.has(w) && !STW.test(w) && (!SS || SS.w(w)) && w !== m.weapon.key && !keys.some(z => gear[z].weapon.key === w) && (whale ? SIG[k] === w || i === 0 || g.share[i] > .15 : ws.includes(w))) l.push({ type: 'sig', who: k, weapon: w, n: 1 }); });
     for (const q of l) { const old = put(q); q.gain = val(mk()) - S.base; gear[q.who] = old; } return l; };
   S.take = q => { put(q); S.T = mk(); const v = val(S.T); q.gain = v - S.base; S.sum += q.gain; S.base = v; q.dps = Math.round(g.dps * Math.exp(S.sum)); q.t = fight(b, S.T, S.eff).t; };
   return S;
 }
 function buy(g, b, o, u0) {                       // one purchase at a time, best value first, then resin for whatever is left
-  const S = shop(g, b, o), whale = o.pull === 'whale', nw = g.nw || [], items = nw.map(k => ({ type: 'char', who: k, n: 1, dps: g.dps, t: u0.t0 || fight(b, S.T, S.eff).t })), snaps = [], max = whale ? 14 : 7; let n = 0;
+  const S = shop(g, b, o), whale = o.pull === 'whale', nw = g.nw || [], items = nw.map(k => ({ type: 'char', who: k, n: 1, dps: g.dps, t: u0.t0 || fight(b, S.T, S.eff).t })), snaps = [], max = o.skin ? 24 : whale ? 14 : 7; let n = 0;
   if (nw.length) snaps.push({ k: items.length, after: { resin: u0.resin, steps: u0.steps, reached: u0.reached, t: u0.t, dps: u0.dps } });
   while (n < max) {
     const q = S.list().filter(x => x.gain / x.n > .012 && n + x.n <= max + 1).sort((x, y) => y.gain / y.n - x.gain / x.n)[0]; if (!q) break; S.take(q); n += q.n;
@@ -367,21 +401,21 @@ const enemyOf = o => ({ enemyLevel: o.level || 110, ...(o.beta ? {} : { live: 1 
 const pack = g => ({ keys: g.keys, ...(g.nw && g.nw.length ? { nw: g.nw } : {}), dps: g.dps, duration: g.duration, share: g.share, er: g.er, sustain: !!g.sustain, ...(g.t !== undefined ? { t: +g.t.toFixed(1), seg: g.seg, note: g.note } : {}), gear: Object.fromEntries(Object.entries(g.gear).map(([k, x]) => [k, { w: x.weapon, a: x.artifacts.map(a => a.id), ...(x.over ? { over: x.over } : {}) }])) });
 const byId = i => D.acc.artifacts.find(a => a.id === i), unpack = g => Object.fromEntries(Object.entries(g.gear).map(([k, x]) => [k, { weapon: x.w, artifacts: x.a.map(byId).filter(Boolean), ...(x.over ? { over: x.over } : {}) }]));
 
-root.Solver = { init(d) { D = { ...d, build: d.build || {} }; cache.clear(); return 1; }, get D() { return D; }, Tape, compile, build, refit, gearFor, gearTeam, measure, options, reroll, SIG, RAISE, STD, wearAll, setRes, vec, STAT, SI, fight, gap, mainRes, bestBuild, scan, times, split, gearPlan, upgrade, farm, DOMAIN, enemyOf, pack, unpack, wList, asW, erOf, ELE };
+root.Solver = { init(d) { D = { ...d, build: d.build || {} }; cache.clear(); return 1; }, get D() { return D; }, Tape, compile, build, refit, gearFor, gearTeam, measure, reach, options, reroll, SIG, RAISE, STD, wearAll, setRes, vec, STAT, SI, fight, gap, mainRes, bestBuild, choose, wearing, spend, front, homes, scan, times, split, gearPlan, upgrade, farm, DOMAIN, enemyOf, pack, unpack, wList, asW, erOf, ELE };
 })(typeof window === 'undefined' ? globalThis : window);
 
 (function (root) {                                // one door for the worker and for the page when workers are blocked
   const S = root.Solver;
   root.Jobs = (type, a, step) => {
-    if (type === 'init') return S.init({ acc: a.acc, meta: a.meta, engine: root.GOEngine || GOEngine, build: a.build, live: a.live });
-    if (type === 'build') return S.bestBuild(a.key, a.main);
+    if (type === 'init') { if (root.Teams) root.Teams.own(a.mine); return S.init({ acc: a.acc, meta: a.meta, engine: root.GOEngine || GOEngine, build: a.build, live: a.live }); }
+    if (type === 'build') return S.bestBuild(a.key, a.main, a.o);
     if (type === 'scan') return S.scan(a.main, a.o, step);
-    if (type === 'times') return a.teams.map(k => S.times(k, a.o));
+    if (type === 'times') return a.teams.map((k, i) => { let g = a.g ? a.g[i] : null; if (a.pick) { g = S.choose(k); if (g && !g.some(Boolean)) g = null; } const t = S.times(k, a.o, g); return t && { t, g: g || 0, c: S.spend(k, S.wearing(k, g)) }; });
     if (type === 'timesAll') return a.teams.map(k => a.list.map(o => S.times(k, o)));
     if (type === 'fight') { const T = S.build(a.keys, S.unpack({ gear: a.gear }), { enemy: S.enemyOf(a.o) }); return a.o.bosses.map(b => S.fight(b, T, a.o.eff).t); }
     if (type === 'gear') { const g = S.gearTeam(a.keys, a.o || {}); return g && S.pack(g); }
     if (type === 'split') return S.split(a.found, a.o);
-    if (type === 'plan') { const P = S.gearPlan(a.teams, a.o); if (!P) return null; step && step(.5); const usedW = new Set(P.flatMap(g => g.keys.map(k => g.gear[k].weapon.id))); const up = i => S.upgrade(P[i], a.o.bosses[i], { ...a.o, enemy: S.enemyOf(a.o), usedW }), U = P.map((g, i) => { step && step(.5 + i / 6); return up(i); });
+    if (type === 'plan') { const P = S.gearPlan(a.teams, a.o); if (!P) return null; step && step(.5); const usedW = new Set(P.flatMap(g => g.keys.map(k => g.gear[k].weapon.id))); const over = P.filter(g => g.t > 60).length, spare = P.reduce((s, g) => s + Math.max(0, 60 - g.t), 0), lim = g => !a.o.skin ? a.o.limit : g.t <= 60 ? 60 : 60 + spare / Math.max(1, over); const up = i => S.upgrade(P[i], a.o.bosses[i], { ...a.o, limit: lim(P[i]), enemy: S.enemyOf(a.o), usedW }), U = P.map((g, i) => { step && step(.5 + i / 6); return up(i); });
       // two teams can't both raise the same spare weapon: the one that clears with it keeps it
       const wants = i => new Set([...(U[i].steps || []), ...(U[i].buy ? U[i].buy.after.steps : [])].filter(s => s.wid).map(s => s.wid)), order = [0, 1, 2].sort((x, y) => (U[y].reached - U[x].reached) || x - y);
       order.forEach((i, n) => { if (n && [...wants(i)].some(w => usedW.has(w))) U[i] = up(i); wants(i).forEach(w => usedW.add(w)); });
