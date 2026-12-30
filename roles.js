@@ -3,8 +3,8 @@
 const C = root.Core, h = C.hit;
 const PHEC = ['pyro', 'hydro', 'electro', 'cryo'];
 const NATLAN = ['Mavuika', 'Mualani', 'Varesa', 'Iansan', 'Xilonen', 'Ororon', 'Kachina', 'Ifa', 'Citlali', 'Chasca', 'Kinich'];
-const BOTH = ['Odette', 'Sandrone', 'Anastasya', 'TravelerCryo'], SCON = [...BOTH, 'Mitya'], SSON = [...BOTH, 'Vesna'];   // who turns Superconduct into Stellar-Conduct, and Cryo Swirl into Stellar Swirl
-const QUIET = ['Nicole'];   // Pyro, but one hit per rotation, so she doesn't break the reaction
+const BOTH = ['Odette', 'Sandrone', 'Anastasya', 'TravelerCryo'], SCON = [...BOTH, 'Mitya', 'Danica'], SSON = [...BOTH, 'Vesna'];   // who turns Superconduct into Stellar-Conduct, and Cryo Swirl into Stellar Swirl
+const QUIET = ['Nicole', 'Vodyanitsa'];   // Nicole lands one Pyro hit per rotation, and Vodyanitsa keeps Stellar Swirl going herself, so neither breaks the reaction
 const HEX = ['Albedo', 'Durin', 'Fischl', 'Klee', 'Lohen', 'Mona', 'Nicole', 'Prune', 'Razor', 'Sucrose', 'Varka', 'Venti'];
 const MOON = ['Aino', 'Columbina', 'Flins', 'Illuga', 'Ineffa', 'Jahoda', 'Lauma', 'Linnea', 'Nefer', 'Zibai'];
 const YANG = ['Chongyun', 'Xiao', 'Ganyu', 'Yanfei', 'Keqing', 'HuTao', 'Zhongli', 'Pingmo'], YIN = ['Yelan', 'Shenhe', 'Xianyun', 'Qingping', 'Zhongli', 'Pingmo'];
@@ -13,8 +13,8 @@ const YY = /^(Xiao\.v74|Xiao\.v74c1|Xianyun\.v74shred)$/;   // the 7.4 effects t
 const accord = keys => keys.some(a => YANG.includes(a) && keys.some(b => b !== a && YIN.includes(b)));
 const NAS = ['Arlecchino', 'Alhaitham', 'Wanderer', 'Varka', 'Flins', 'Zibai', 'YumemizukiMizuki', 'Clorinde', 'Skirk'];
 const LUNAR = { lc: ['Flins', 'Ineffa', 'Columbina'], lcr: ['Zibai', 'Linnea', 'Columbina'], lb: ['Lauma', 'Nefer', 'Columbina'] };
-const HEAL = ['Xianyun', 'Bennett', 'Jean', 'Qiqi', 'Diona', 'Baizhu', 'KukiShinobu', 'Escoffier', 'Chevreuse', 'Alyosha', 'Barbara', 'Iansan', 'Xilonen', 'Linnea', 'Ifa'];
-const SHIELD = ['Nicole', 'Ineffa', 'Layla', 'Diona', 'Baizhu', 'Kirara', 'Noelle'];
+const HEAL = ['Xianyun', 'Bennett', 'Jean', 'Qiqi', 'Diona', 'Baizhu', 'KukiShinobu', 'Escoffier', 'Chevreuse', 'Alyosha', 'Barbara', 'Iansan', 'Xilonen', 'Linnea', 'Ifa', 'Vodyanitsa'];
+const SHIELD = ['Nicole', 'Ineffa', 'Layla', 'Diona', 'Baizhu', 'Kirara', 'Noelle', 'Citlali', 'Danica'];
 const L = (s) => s.split(' ').map(x => { const [p, w] = x.split('*'); return h(p, +(w || 1)); });
 
 function ctx(keys, meta, who) {
@@ -44,13 +44,17 @@ function together(members, c, dur, meta) {
   }
   const bloom = get('KukiShinobu') || get('RaidenShogun') || get('Ineffa');
   if (quick && bloom) bloom.rotation.push(h('reaction.hyperbloom', 16 * k20));
-  if (!c.lc && !E('dendro') && E('hydro') && E('electro')) { const m = members.find(m => el(m) === 'electro'); m.rotation.push(h('reaction.electrocharged', 9 * k20)); }
+  if (!c.lc && !c.stellar && !E('dendro') && E('hydro') && E('electro')) { const m = members.find(m => el(m) === 'electro'); m.rotation.push(h('reaction.electrocharged', 9 * k20)); }
   if (E('pyro') && E('electro') && !E('dendro')) {
     const n = c.main === 'Arlecchino' ? 9 : 2, d = get('Durin'), f = get('Fischl');
     if (['pyro', 'electro'].includes(c.mainEl)) get(c.main).rotation.push(h('reaction.overloaded', n * k20));
     if (d) d.rotation.push(h('reaction.overloaded', (c.lc ? 9 : 5) * k20)); if (f) f.rotation.push(h('reaction.overloaded', 4 * k20));
   }
   if (get('Nicole') && c.main !== 'Xiao') { get(c.main).rotation.push(h('nicole.burstArcaneProjectionDmg', 3)); if (get('Durin')) get('Durin').rotation.push(h('nicole.burstArcaneProjectionDmg', .9)); }
+}
+function chorus(members) {
+  const V = members.find(m => m.key === 'Vodyanitsa'); if (!V) return; const el = x => x.path[0] !== 'reaction', l = members.filter(m => m.offField && ['cryo', 'hydro'].includes(root.Roles.el(m.key))), n = l.reduce((s, m) => s + m.rotation.filter(el).reduce((a, x) => a + x.weight, 0), 0), k = 12 / n;
+  if (n > 13) for (const m of l) m.rotation = m.rotation.flatMap(x => el(x) ? [{ ...x, weight: x.weight * k }, { ...x, weight: x.weight * (1 - k), off: [...(x.off || []), 'Vodyanitsa:Vodyanitsa.a4Chorus'] }] : [x]);
 }
 const saved = (acc, k) => (root.ROT[k] || []).map(([p, w, x]) => h(p, w, x || {}));
 const swirls = c => c.stellar ? [] : (c.phec[0] ? [h('reaction.' + (c.phec.includes(c.mainEl) ? c.mainEl : c.phec[0]) + 'Swirl', 6)] : []);
@@ -60,10 +64,10 @@ const MAIN = {
   Xiao: { src: 'A', field: 13.8, t: 20.57, hits: c => C.xiaoRotation({ stellar: c.ss, fan: c.con('Furina') ? 0 : -100 }), lite: c => [...L('plunging.high*8 plunging.dmg*5 passive3.feather*3'), h('plunging.high', 2, { off: ['Xianyun:Xianyun.a4HasStacks'] }), h('skill.press', 2, { off: ['Xiao:Xiao.inBurst'] }), ...(c.ss ? L('reaction.stellarswirl*10 reaction.stellarswirl_vortex2*4') : [])], need: ['Xianyun'], heavy: 1 },
   Neuvillette: { src: 'K', field: 12.5, t: 20, hits: () => L('charged.judgmentDmg*24 skill.skillDmg*1.4 burst.skillDmg*.8 burst.waterfallDmg*1.6'), set: c => ({ 'Neuvillette.a1Stacks': c.els.size > 1 ? String(Math.min(3, c.els.size - 1)) : '', 'Neuvillette.a4Hp': '50' }) },
   Skirk: { src: 'K', field: 13, t: 21, ok: c => [...c.els].every(e => e === 'cryo' || e === 'hydro') && c.els.has('hydro'), hits: () => [[.3], [.7, 'Skirk:Skirk.burstVoidAbsorb']].flatMap(([k, ...off]) => [6.6, 6.6, 8.4, 7.6, 3.8].map((n, i) => h('skill.' + i, +(n * k).toFixed(2), off.length ? { off } : {}))).concat(L('skill.chargedDmg*3 burst.skillDmg*.8')), set: () => ({ 'Skirk.burstSerpentOver': '12', 'Skirk.a4DeathStacks': '3' }) },
-  Arlecchino: { src: 'K', field: 12.5, t: 19, hits: c => amp(L('skill.spikeDmg skill.finalDmg skill.sigilDmg charged.dmg normal.0*8 normal.1*7.4 normal.2*6.6'), /normal/, c.has('Xingqiu', 'Furina', 'Columbina') ? .4 : 0, 'vaporize'), set: () => ({ 'Arlecchino.bondPercent': '90' }) },
+  Arlecchino: { src: 'K', field: 12.5, t: 19, hits: c => amp(L('skill.spikeDmg skill.finalDmg skill.sigilDmg charged.dmg normal.0*8 normal.1*7.4 normal.2*6.6'), /normal|charged/, c.has('Xingqiu', 'Furina', 'Columbina') ? .4 : c.has('Citlali') ? .35 : 0, c.els.has('hydro') ? 'vaporize' : 'melt'), set: () => ({ 'Arlecchino.bondPercent': '90' }) },
   Clorinde: { src: 'K', field: 12, t: 19, hits: () => L('skill.piercingDmg*19 skill.thrust3Dmg*20 skill.bladeDmg burst.skillDmg*3.5'), set: () => ({ 'Clorinde.a1Reactions': '3', 'Clorinde.a4BondChanges': '2' }), ok: c => c.els.size > 1 },
   Alhaitham: { src: 'K', field: 13, t: 20, ok: c => c.els.has('electro'), hits: () => amp(amp(L('skill.rushDmg skill.mirrorDmg1*16.5 burst.instanceDmg*4 normal.0*6.5 normal.1*6 normal.2*11'), /mirror|instance/, .45, 'spread'), /normal/, .25, 'spread'), set: () => ({ 'Alhaitham.mirrorsConsumed': '3' }) },
-  Mavuika: { src: 'K', field: 13, t: 18.5, hits: c => amp(L('burst.skillDmg skill.chargedCyclicDmg*13.5 skill.sprintDmg*6 skill.chargedFinalDmg skill.skillDmg*.5'), /burst|Cyclic|Final/, c.has('Furina', 'Mona', 'Xingqiu', 'Columbina', 'Aino') ? .4 : 0, 'vaporize'), set: c => ({ 'Mavuika.burstSpirit': c.has('Iansan', 'Xilonen') ? '180' : '150', 'Mavuika.a4TimeSinceBurst': '4' }) },
+  Mavuika: { src: 'K', field: 13, t: 18.5, hits: c => { const l = L('burst.skillDmg skill.chargedCyclicDmg*13.5 skill.sprintDmg*6 skill.chargedFinalDmg skill.skillDmg*.5'); return c.has('Citlali') && !c.els.has('hydro') ? amp(amp(l, /burst|Final/, 1, 'melt'), /Cyclic/, .4, 'melt') : amp(l, /burst|Cyclic|Final/, c.has('Furina', 'Mona', 'Xingqiu', 'Columbina', 'Aino') ? .4 : 0, 'vaporize'); }, set: c => ({ 'Mavuika.burstSpirit': c.has('Iansan', 'Xilonen') ? '180' : '150', 'Mavuika.a4TimeSinceBurst': '4' }) },
   Mualani: { src: 'K', field: 8.3, t: 18, set: c => ({ 'Mualani.a4Stacks': String(Math.min(3, c.natlan)) }), hits: c => L(c.con('Mualani') ? 'constellation1.surgingDmg*1.8 burst.dmg*.9' : 'skill.surgingDmg*2.5 burst.dmg*.6').flatMap(x => { const f = c.pyroApp ? 1 : c.els.has('pyro') ? .34 : 0; return [{ ...x, weight: x.weight * f, reaction: 'vaporize' }, { ...x, weight: x.weight * (1 - f), reaction: undefined }]; }) },
   Varesa: { src: 'S', field: 13, t: 20, hits: (c, a) => saved(a, 'Varesa', 1) || [], set: () => ({ 'Varesa.a4NsBurst': '1' }) },
   Varka: { src: 'K', field: 12.8, t: 20.5, ok: c => c.phec.length >= 1, hits: () => L('skill.skillDmg skill.na1*5 skill.na21*2.5 skill.na22*2.5 skill.na31*1.7 skill.na32*1.7 skill.na41*1.7 skill.na42*1.7 skill.na51*.8 skill.na52*.8 skill.ca1*2.4 skill.ca2*2.4 skill.azure1*4 skill.azure2*4') },
@@ -77,6 +81,9 @@ const MAIN = {
   YumemizukiMizuki: { src: 'A', field: 11, t: 19, ok: c => c.phec.length >= 1, hits: c => [...L('skill.skillDmg*2 skill.contDmg*14 lockedPassive.skillContDmg*4 burst.skillDmg burst.shockwaveDmg*8'), ...(c.ss ? L('lockedPassive.skillContSsDmg*4 constellation1.ssDmg*3 reaction.stellarswirl*14 reaction.stellarswirl_vortex2*5') : [h('constellation1.dmg', 3), h('reaction.' + (c.phec[0] || 'pyro') + 'Swirl', 14)])] },
 };
 const SUP = {
+  Citlali: { t: 2.2, tx: c => c.els.has('pyro') ? 3 : 1.7, set: c => ({ 'Citlali.c1BladeConsume': ['Mualani', 'Varesa', 'Xiao', 'Varka'].includes(c.main) ? 'on' : '', 'Citlali.a1NsFreezeMelt': c.els.has('pyro') || c.els.has('hydro') ? 'on' : '' }), hits: c => amp(L('skill.obsidianDmg skill.frostfallStormDmg*11.5 burst.iceStormDmg burst.skullDmg constellation4.dmg*2.2'), /obsidian|iceStorm/, c.els.has('pyro') && c.main !== 'Mualani' ? .8 : 0, 'melt') },
+  Vodyanitsa: { t: 1.9, set: c => ({ 'Vodyanitsa.a1Vortex': c.ss ? 'on' : '', 'Vodyanitsa.c2State': c.ss ? 'vortex' : 'voice', 'Vodyanitsa.c4State': 'above2' }), hits: () => L('skill.skillDmg*1.2 skill.hornDmg*6.4 burst.skillDmg') },
+  Danica: { t: 2.8, ok: c => c.sc, set: () => ({ 'Danica.form': 'guard', 'Danica.a4Stacks': '', 'Danica.c2Edict': '' }), hits: () => L('skill.skillDmg skill.coordDmg*11 skill.protectDmg burst.hit1Dmg burst.hit1StellarDmg burst.hit234Dmg*3 burst.hit5Dmg burst.hit5StellarDmg') },
   Furina: { t: 2.9, hits: () => L('skill.bubbleDmg burst.skillDmg skill.usherDmg*6 skill.chevalDmg*12 skill.crabDmg*4'), set: c => ({ 'Furina.burstFanfare': String(c.main === 'Xiao' ? (c.con('Furina') ? 400 : 300) : (c.con('Furina') ? 250 : 150) + (c.allheal ? 100 : c.heal ? 50 : 0)) }) },
   Xianyun: { t: 2.9, hits: c => L('skill.trailDmg skill.firstLeapDmg burst.instantDmg burst.coordinatedDmg*' + (c.has('Xiao', 'Varesa') ? 8 : 0)), set: c => ({ 'Xianyun.a1Stacks': '2', 'Xianyun.c6SkyladderUses': '', 'Xianyun.v74': 'on', 'Xianyun.v74shred': c.accord ? c.mainEl : '' }) },
   Faruzan: { t: 1.1, ok: c => c.mainEl === 'anemo', hits: () => L('burst.dmg skill.vortexDmg*6') },
@@ -105,7 +112,7 @@ const SUP = {
   Prune: { t: 2.2, ok: c => c.phec.length > 0, hits: c => L(`skill.ringDmg skill.clang${c.phec[0]}Dmg burst.skillDmg burst.bellDmg*7.5 passive1.${c.phec[0]}Dmg*7.5`).concat(c.stellar ? [] : [h('reaction.' + c.phec[0] + 'Swirl', 8)]) },
   Aino: { t: 2, hits: () => L('skill.dmg1 skill.dmg2 burst.ballDmg*16') },
   Chevreuse: { t: 1.7, ok: c => c.els.has('pyro') && c.els.has('electro') && c.els.size === 2, hits: () => L('skill.holdDmg burst.grenadeDmg*.7 burst.shellDmg*6 constellation2.dmg*2') },
-  TravelerCryo: { t: 2.4, ok: c => c.stellar, hits: c => L('skill.skillDmg skill.crystalDmg*10' + (c.sc ? ' burst.javelinStellarconductDmg*4 lockedPassive.stellarconductDmg1 lockedPassive.stellarconductDmg2' : ' burst.javelinStellarswirlDmg*4 lockedPassive.stellarswirlDmg1 lockedPassive.stellarswirlDmg2')) },
+  TravelerCryo: { t: 2.4, ok: c => c.stellar, hits: c => L('skill.skillDmg skill.crystalDmg*10' + (!c.stellar ? '' : c.sc ? ' burst.javelinStellarconductDmg*4 lockedPassive.stellarconductDmg1 lockedPassive.stellarconductDmg2' : ' burst.javelinStellarswirlDmg*4 lockedPassive.stellarswirlDmg1 lockedPassive.stellarswirlDmg2')) },
   Lauma: { t: 2.2, ok: c => c.lb, hits: c => amp(L((c.els.has('hydro') ? 'skill.hold1Dmg skill.hold2Dmg' : 'skill.pressDmg*1.4') + ' skill.frostgroveDmg*9'), /./, c.els.has('electro') ? c.els.has('hydro') ? .3 : .85 : 0, 'spread') },
   Rosaria: { t: 1.9, hits: () => L('skill.hit1 skill.hit2 burst.hit1 burst.hit2 burst.dotDmg*4') },
   Ifa: { t: 2.6, set: c => ({ 'Ifa.a1Essentials': c.con('Ifa') < 2 ? '150' : '200' }), ok: c => c.phec.length > 0, hits: c => [...L('skill.tonicDmg*5 burst.skillDmg burst.' + c.phec[0]), ...swirls(c)] },
@@ -185,6 +192,7 @@ function allowed(p, o, m, c, meta) {
   if (a === 'ExaiphanesBlade') return m.key.startsWith('Traveler');
   if (['WolfFang', 'SerpentSpine', 'PrimordialJadeWingedSpear', 'SurfsUp', 'GestOfTheMightyWolf', 'BlackTassel'].includes(a)) return main;   // stacks need field time
   if (a === 'EpochalAdvent') return el === 'cryo';
+  if (a === 'Citlali' && b === 'a1NsFreezeMelt') return c.els.has('pyro') || c.els.has('hydro');
   if (p === 'Qiqi.QiqiC6') return false;   // a few hits only, too short to count for a whole rotation
   return true;
 }
@@ -211,17 +219,19 @@ function condition(m, c, meta, role, allSets) {        // rebuild every toggle f
   if (role && role.set) for (const [k, v] of Object.entries(role.set(c))) if (!(c.live && /\.v74/.test(k))) C.setC(m, k, v);
 }
 const REACT = { vaporize: c => c.els.has('hydro') && c.els.has('pyro'), melt: c => c.els.has('cryo') && c.els.has('pyro'), spread: c => c.els.has('dendro') && c.els.has('electro'), aggravate: c => c.els.has('dendro') && c.els.has('electro') };
+const SOFT = ['TravelerCryo', 'Chevreuse', 'Illuga', 'Xingqiu', 'Baizhu'];
 function valid(keys, c, meta, loose) {         // reactions and partners this team needs
   const R = MAIN[keys[0]];
   if (loose) return !!R && keys.slice(1).every(k => SUP[k]);
   if (!R) return false;
   if (!loose && R.ok && !R.ok(c)) return false;
-  for (const k of keys.slice(1)) if (!SUP[k] || (!loose && SUP[k].ok && !SUP[k].ok(c))) return false;
+  let real; const known = () => real ??= keys.length === 4 && !!root.Teams && root.Teams.level(keys) >= 2;   // line-ups people cleared with may break the rules of thumb below
+  for (const k of keys.slice(1)) if (!SUP[k] || (SUP[k].ok && !SUP[k].ok(c) && !(SOFT.includes(k) && known()))) return false;
   if (R.need && keys.length === 4 && !R.need.every(k => keys.includes(k))) return false;
-  if (c.stellar && ['Sandrone', 'Anastasya', 'Vesna'].includes(c.main) && [...c.loud].some(e => !(c.sc ? ['cryo', 'electro', 'anemo'] : ['cryo', 'anemo']).includes(e))) return false;
-  if (c.main === 'Flins' && keys.some(k => !['electro', 'hydro', 'anemo'].includes(meta.C[k].e) && !['Nicole', 'Durin', 'Xilonen'].includes(k))) return false;
-  if (c.main === 'Zibai' && [...c.els].some(e => !['geo', 'hydro', 'anemo'].includes(e))) return false;
-  if (!c.stellar && c.phec.length > 2) return false;
+  if (c.stellar && ['Sandrone', 'Anastasya', 'Vesna'].includes(c.main) && [...c.loud].some(e => !(c.sc ? ['cryo', 'electro', 'anemo'] : ['cryo', 'anemo']).includes(e))) return known();
+  if (c.main === 'Flins' && keys.some(k => !['electro', 'hydro', 'anemo'].includes(meta.C[k].e) && !['Nicole', 'Durin', 'Xilonen'].includes(k))) return known();
+  if (c.main === 'Zibai' && [...c.els].some(e => !['geo', 'hydro', 'anemo'].includes(e))) return known();
+  if (!c.stellar && c.phec.length > 2) return known();
   return true;
 }
 const ok = (keys, meta) => valid(keys, ctx(keys, meta), meta), sustain = keys => keys.some(k => HEAL.includes(k) || SHIELD.includes(k));
@@ -234,7 +244,7 @@ function build(keys, acc, meta, enemy, gear, opt = {}) {  // keys[0] is the on-f
     m.rotation = (opt.lite && role.lite ? role.lite(c) : role.hits(c, acc)).map(x => x.reaction && !REACT[x.reaction](c) ? { ...x, reaction: undefined } : x).filter(x => x.weight > 0 && !/undefined/.test(x.path.join('.'))).filter(x => !/^constellation(\d)/.test(x.path[0]) || m.constellation >= +x.path[0].slice(-1)); if (cryo2) m.bonusStats.critRate_ = (m.bonusStats.critRate_ || 0) + (c.stellar || !c.els.has('hydro') ? 7.5 : 15);
     condition(m, c, meta, role, opt.allSets); if (i) sum += role.tx ? role.tx(c) : role.t; return m; });
   const duration = +Math.max(R.t, R.field + sum + .5).toFixed(2);
-  together(members, c, duration, meta); if (opt.lite) for (const m of members) if (m.key !== 'Xiao') m.rotation = m.rotation.map(x => x.off ? { ...x, off: undefined } : x);
+  root.Roles.el = k => meta.C[k].e; together(members, c, duration, meta); chorus(members); if (opt.lite) for (const m of members) if (m.key !== 'Xiao') m.rotation = m.rotation.map(x => x.off ? { ...x, off: undefined } : x);
   return { live, lite: !!opt.lite, name: keys.map(k => meta.C[k].n).join(', '), active: keys[0], duration, enemy: enemy || { enemyLevel: 100 }, conditional: { resonance: c.n('geo') >= 2 && (c.lcr || c.has(...SHIELD)) ? { EnduringRock: 'on', EnduringRockHit: 'on' } : {}, reaction: c.sc ? { polestarStacks: '10', oppInsidePole: 'on' } : {} }, members, note: '', sustain: c.heal || c.has(...SHIELD) };
 }
 const talentOf = k => ({ Neuvillette: 'auto', Arlecchino: 'auto', Xiao: 'auto', Mualani: 'skill', YumemizukiMizuki: 'skill', Vesna: 'skill', Flins: 'skill', Zibai: 'skill', Varka: 'skill', Varesa: 'auto', Sandrone: 'auto', Mavuika: 'skill', Anastasya: 'skill', Skirk: 'skill', Clorinde: 'skill', Alhaitham: 'skill', Lohen: 'skill', Wanderer: 'auto' })[k];
