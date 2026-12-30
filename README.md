@@ -1,6 +1,6 @@
 # Khemia v6
 
-A Stygian Onslaught optimizer for Genshin Impact, by John Moses.
+A Stygian Onslaught optimizer for Genshin Impact, by Moqxi.
 
 Load your account from Inventory Kamera or Genshin Optimizer. Khemia tries every team your characters can make, then plans three teams for any season from 5.7 to 7.4, with the gear and the cheapest upgrades for each boss. Your file stays in your browser and is never uploaded.
 
