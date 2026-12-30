@@ -9,9 +9,11 @@ const I = window.I18N = { LANGS, code, loc: LANGS.find(l => l[0] === code)[2], n
 document.documentElement.lang = code; let ui = {}, pats = []; const memo = new Map(), done = new WeakMap(), esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const norm = s => s.replace(/[ \n\r\t]+/g, ' ').trim();
 const SENT = /.+?[.!?…](?= +[\p{Lu}\d]|$)|.+$/gu, glue = code === 'ja' || code === 'zh' ? '' : ' ';
+// "1 personajes" reads wrong, so a lone 1 takes the singular
+const ONE = { es: [/(^|[^\d.,])1 (personaje|arma|artefacto|día|clear|cuenta)s(?=[^\p{L}]|$)/gu, '$11 $2'], pt: [/(^|[^\d.,])1 (?:(personage)ns|(arma|artefato|dia|vitória|conta)s)(?=[^\p{L}]|$)/gu, (_, a, p, w) => a + '1 ' + (p ? 'personagem' : w)], fr: [/(^|[^\d.,])1 (personnage|arme|artéfact|jour|victoire|compte)s(?=[^\p{L}]|$)/gu, '$11 $2'], de: [/(^|[^\d.,])1 (Figur|Waff|Artefakt|Tag|Sieg)(en|e)(?=[^\p{L}]|$)/gu, (_, a, w) => a + '1 ' + (w === 'Waff' ? 'Waffe' : w)] }[code];
 function find(k) {                           // a whole string or a pattern
   if (k in ui) return ui[k]; if (k + '.' in ui) return ui[k + '.'].replace(/[.。]$/, ''); if (k.endsWith('.') && k.slice(0, -1) in ui) return ui[k.slice(0, -1)] + (glue ? '.' : '。');
-  for (const [re, to] of pats) { const m = re.exec(k); if (!m) continue; let i = 0; return to.replace(/\{(\d?)\}/g, (_, n) => { const v = m[1 + (n === '' ? i++ : +n)]; return tr(v, 1) ?? v; }).replace(/\.\.$/, '.'); } return null;
+  for (const [re, to] of pats) { const m = re.exec(k); if (!m) continue; let i = 0; return to.replace(/\{(\d?)\}/g, (_, n) => { const v = m[1 + (n === '' ? i++ : +n)]; return tr(v, 1) ?? v; }).replace(/\.\.$/, '.').replace(...(ONE || ['', ''])); } return null;
 }
 function tr(s, part) {                       // the translation, or null when there is none
   if (code === 'en') return null; const k = norm(s); if (!k || !/\p{L}/u.test(k)) return null; if (memo.has(k)) return memo.get(k); let out = find(k);
@@ -34,6 +36,8 @@ function start() {
 // {#} is a number and {} is anything; counted words match with and without their s
 const NUM = '([\\d.,\\u00a0\\u202f%]*\\d%?)', toRe = q => new RegExp('^' + q.split(/(\{#?\})/).map(x => x === '{#}' ? NUM : x === '{}' ? '((?:(?![.!?…] ).)+?)' : esc(x).replace(/\b(clear|character|artifact|weapon|day|other|five-star|wishe)s\b/g, '$1s?').replace('still need ', 'still needs? ').replace('already fit ', 'already fits? ').replace('need artifacts', 'needs? artifacts?')).join('') + '$', 'u');
 function load(d) { ui = Object.create(null); pats = []; for (const k in d.ui) { const q = norm(k); if (q[0] !== '@' && /\{#?\}/.test(q)) pats.push([toRe(q), d.ui[k].replace(/\{#\}/g, '{}'), q.replace(/\{\}/g, '').length]); else ui[q] = d.ui[k]; } pats.sort((a, b) => b[2] - a[2]); I.names = d.names; memo.clear(); }
-I.ready = code === 'en' ? Promise.resolve() : (window.KLANG ? Promise.resolve(window.KLANG[code]) : fetch(`lang/${code}.json?v=14`).then(r => { if (!r.ok) throw 0; return r.json(); })).then(d => { load(d); if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start(); }).catch(() => { });
+// no flash of English while the language loads
+if (code !== 'en') { const q = document.documentElement.style, show = () => { q.opacity = ''; }; q.opacity = '0'; setTimeout(show, 2500); I.show = show; }
+I.ready = code === 'en' ? Promise.resolve() : (window.KLANG ? Promise.resolve(window.KLANG[code]) : fetch(`lang/${code}.json?v=14`).then(r => { if (!r.ok) throw 0; return r.json(); })).then(d => { load(d); if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start(); }).catch(() => { }).then(() => { if (I.show) I.show(); });
 I.load = load;
 })();
