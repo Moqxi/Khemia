@@ -1,4 +1,4 @@
-# Khemia v15
+# Khemia v16
 
 A Stygian Onslaught optimizer for Genshin Impact, by Moqxi.
 
