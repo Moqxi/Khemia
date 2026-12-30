@@ -264,5 +264,6 @@ function effects(keys, meta, who) {
   if (nat.length) out.push({ n: 'Nightsoul Bursts every ' + [18, 18, 12, 9][Math.min(3, nat.length)] + 's', who: nat, on: true });
   return out;
 }
-root.Roles = { effects, accord, YY, SCON, SSON, HEX, MOON, YANG, YIN, NATLAN, MAIN, SUP, allowed, ok, sustain, ctx, condition, build, mains, sups, HEAL, SHIELD, SRC: { S: 'Built-in rotation', A: "Akelarre's rotation", K: "Rotation from KQM's simulations", G: 'Generic rotation' } };
+root.Roles = { traveler: g => { SUP.TravelerCryo.t = g === 'M' ? 3.44 : 3.37; },    // Aether and Lumine swing at a different pace
+  effects, accord, YY, SCON, SSON, HEX, MOON, YANG, YIN, NATLAN, MAIN, SUP, allowed, ok, sustain, ctx, condition, build, mains, sups, HEAL, SHIELD, SRC: { S: 'Built-in rotation', A: "Akelarre's rotation", K: "Rotation from KQM's simulations", G: 'Generic rotation' } };
 })(typeof window === 'undefined' ? globalThis : window);

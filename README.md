@@ -1,4 +1,4 @@
-# Khemia v17
+# Khemia v18
 
 A Stygian Onslaught optimizer for Genshin Impact, by Moqxi.
 
@@ -7,6 +7,8 @@ Load your account from Genshin Optimizer or Inventory Kamera. One file with ever
 No file? Bring in your Enka or Akasha profile with your UID, or enter your characters, weapons and artifacts by hand, on a phone too. Those two sites don't answer other websites, so Khemia opens your page there and you paste it back. `relay/worker.js` is an optional helper that makes it one tap.
 
 The site is in English, Spanish, Portuguese, French, German, Russian, Japanese, Korean and Chinese. Character, weapon, artifact, boss and domain names are the game's own. Some of the newest buff and hit names in the Builder are still in English. Each language is one file in `lang/`, so corrections are easy to send.
+
+Aether and Lumine are told apart: their pictures, their Charged Attacks and their pace. Files from Genshin Optimizer, Enka and Akasha say which one you play, and otherwise Khemia asks once.
 
 By default Khemia only suggests teams that people have logged clears with, in the weapons they use. Fight times are checked against about 8,900 logged clears, boss by boss, for the character on the field and for each teammate. Past seasons use only what was out at the time. You can add your own clears, and Khemia plans around them.
 
