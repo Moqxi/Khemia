@@ -21,7 +21,9 @@ function ctx(keys, meta, who) {
   const e = keys.map(k => meta.C[k].e), els = new Set(e), n = x => e.filter(y => y === x).length, has = (...a) => a.some(k => keys.includes(k));
   // Stellar reactions only run cleanly when nobody brings Pyro, Hydro or Dendro
   const loud = new Set(keys.filter(k => !QUIET.includes(k)).map(k => meta.C[k].e)), clean = !['pyro', 'hydro', 'dendro'].some(x => loud.has(x)), sc = clean && has(...SCON) && els.has('cryo') && els.has('electro'), ss = clean && !sc && has(...SSON) && els.has('cryo') && els.has('anemo');
-  return { keys, els, n, has, sc, ss, con: k => { const x = who && who.find(y => y.key === k); return x ? x.constellation : 0; }, natlan: keys.filter(k => NATLAN.includes(k)).length, stellar: sc || ss, lc: has(...LUNAR.lc) && els.has('electro') && els.has('hydro'), lcr: has(...LUNAR.lcr) && els.has('geo') && els.has('hydro'), lb: has(...LUNAR.lb) && els.has('dendro') && els.has('hydro'), heal: has(...HEAL), allheal: has(...ALLHEAL), accord: accord(keys), loud, pyroApp: has('Mavuika', 'Xiangling', 'Durin', 'Bennett', 'Arlecchino'), electroApp: keys.some(k => meta.C[k].e === 'electro' && !['Iansan', 'RaidenShogun'].includes(k)), main: keys[0], mainEl: meta.C[keys[0]].e, phec: PHEC.filter(x => els.has(x)) };
+  // Radiance: Stellar Glimmer only needs the reaction to happen, whatever else the team does
+  const rad = [...(els.has('cryo') && els.has('electro') ? SCON : []), ...(els.has('cryo') && els.has('anemo') ? SSON : [])].filter((k, i, l) => keys.includes(k) && l.indexOf(k) === i);
+  return { keys, els, n, has, sc, ss, rad, con: k => { const x = who && who.find(y => y.key === k); return x ? x.constellation : 0; }, natlan: keys.filter(k => NATLAN.includes(k)).length, stellar: sc || ss, lc: has(...LUNAR.lc) && els.has('electro') && els.has('hydro'), lcr: has(...LUNAR.lcr) && els.has('geo') && els.has('hydro'), lb: has(...LUNAR.lb) && els.has('dendro') && els.has('hydro'), heal: has(...HEAL), allheal: has(...ALLHEAL), accord: accord(keys), loud, pyroApp: has('Mavuika', 'Xiangling', 'Durin', 'Bennett', 'Arlecchino'), electroApp: keys.some(k => meta.C[k].e === 'electro' && !['Iansan', 'RaidenShogun'].includes(k)), main: keys[0], mainEl: meta.C[keys[0]].e, phec: PHEC.filter(x => els.has(x)) };
 }
 // stellar hits come in a Stellar-Conduct and a Stellar Swirl version
 const ST = (hits, c) => hits.map(x => { const p = x.path.join('.'); if (!/Sc(\d|Dmg)|Stellar/.test(p)) return x; if (!c.stellar) return null;
@@ -264,6 +266,11 @@ function effects(keys, meta, who) {
   if (nat.length) out.push({ n: 'Nightsoul Bursts every ' + [18, 18, 12, 9][Math.min(3, nat.length)] + 's', who: nat, on: true });
   return out;
 }
+// seconds each character is on the field in one rotation; what is left over goes to the main character
+function clock(keys, meta, who) {
+  const R = MAIN[keys[0]]; if (!R || !keys.slice(1).every(k => SUP[k])) return null; const c = ctx(keys, meta, who), sec = {}; let s = 0; for (const k of keys.slice(1)) s += sec[k] = (R.k || 1) * (SUP[k].tx ? SUP[k].tx(c) : SUP[k].t);
+  const total = +Math.max(R.t, R.field + s).toFixed(2); sec[keys[0]] = total - s; return { total, sec };
+}
 root.Roles = { traveler: g => { SUP.TravelerCryo.t = g === 'M' ? 3.44 : 3.37; },    // Aether and Lumine swing at a different pace
-  effects, accord, YY, SCON, SSON, HEX, MOON, YANG, YIN, NATLAN, MAIN, SUP, allowed, ok, sustain, ctx, condition, build, mains, sups, HEAL, SHIELD, SRC: { S: 'Built-in rotation', A: "Akelarre's rotation", K: "Rotation from KQM's simulations", G: 'Generic rotation' } };
+  clock, effects, accord, YY, SCON, SSON, HEX, MOON, YANG, YIN, NATLAN, MAIN, SUP, allowed, ok, sustain, ctx, condition, build, mains, sups, HEAL, SHIELD, SRC: { S: 'Built-in rotation', A: "Akelarre's rotation", K: "Rotation from KQM's simulations", G: 'Generic rotation' } };
 })(typeof window === 'undefined' ? globalThis : window);
