@@ -1,8 +1,10 @@
-# Khemia v12
+# Khemia v13
 
 A Stygian Onslaught optimizer for Genshin Impact, by Moqxi.
 
 Load your account from Genshin Optimizer or Inventory Kamera. One file with everything works, and so do separate files for characters, weapons and artifacts. Khemia plans three teams for any season from 5.7 to 7.4, with the gear, the team DPS and the upgrades for each boss. You choose whether those upgrades use no pulls, only the banners running now, or everything. Full whale aims for the 180-second Dire skin.
+
+No file? Enter your characters, weapons and artifacts by hand, on a phone too.
 
 By default Khemia only suggests teams that people have logged clears with, in the weapons they use. Fight times are checked against about 8,900 logged clears. Past seasons use only what was out at the time. You can add your own clears, and Khemia plans around them.
 
