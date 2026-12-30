@@ -64,13 +64,13 @@ function wear(t, i, arts) {
 }
 const setRes = (t, res) => ELE.forEach(e => t.set('res.' + e, (res && res[e] !== undefined ? res[e] : res && res.all !== undefined ? res.all : 10) / 100));
 const wearAll = (t, T) => T.members.forEach((m, i) => wear(t, i, m.artifacts));
-const build = (keys, gear, o = {}) => { const T = R.build(keys, D.acc, D.meta, o.enemy, null, { allSets: 1, loose: o.loose, lite: o.lite }); if (!T) return null; for (const m of T.members) { const g = gear && gear[m.key]; if (g) { if (g.weapon) { m.weapon = g.weapon; } if (g.artifacts) m.artifacts = g.artifacts; if (g.over) Object.assign(m, g.over); } } refit(T); return T; };
+const build = (keys, gear, o = {}) => { const T = R.build(keys, D.acc, D.meta, D.live ? { enemyLevel: 100, ...o.enemy, live: 1 } : o.enemy, null, { allSets: 1, loose: o.loose, lite: o.lite, who: keys.map(k => { const x = D.acc.characters.find(q => q.key === k), v = gear && gear[k] && gear[k].over; return { key: k, constellation: v && v.constellation !== undefined ? v.constellation : x ? x.constellation : 0 }; }) }); if (!T) return null; for (const m of T.members) { const g = gear && gear[m.key]; if (g) { if (g.weapon) { m.weapon = g.weapon; } if (g.artifacts) m.artifacts = g.artifacts; if (g.over) Object.assign(m, g.over); } } refit(T); return T; };
 // weapon buffs depend on the weapon in hand, so toggles are rebuilt after gear changes
-function refit(T) { if (T.user) return refitUser(T); const c = { ...R.ctx(T.members.map(m => m.key), D.meta), live: T.live }; T.members.forEach((m, i) => R.condition(m, c, D.meta, i ? R.SUP[m.key] : R.MAIN[m.key], 1)); }
+function refit(T) { if (T.user) return refitUser(T); const c = { ...R.ctx(T.members.map(m => m.key), D.meta, T.members), live: T.live, lite: T.lite }; T.members.forEach((m, i) => R.condition(m, c, D.meta, i ? R.SUP[m.key] : R.MAIN[m.key], 1)); }
 
 // a team from the page keeps its own rotation and kit toggles; only weapon and set toggles are worked out again
 const fromPage = (B, G) => { const T = { ...B, user: 1, members: B.members.map(m => ({ ...C.clone(m), ...(G && G[m.key] ? { weapon: G[m.key].weapon, artifacts: G[m.key].artifacts } : {}), mine: C.buffsFor(m, D.meta).filter(x => x.g === 'kit').map(x => [x.p, C.getC(m, x.p)]) })) }; refit(T); return T; };
-function refitUser(T) { const keys = [T.active, ...T.members.map(m => m.key).filter(k => k !== T.active)], c = { ...R.ctx(keys, D.meta), live: T.live }; for (const m of T.members) { R.condition(m, c, D.meta, null, 1); for (const [p, v] of m.mine) C.setC(m, p, v); } }
+function refitUser(T) { const keys = [T.active, ...T.members.map(m => m.key).filter(k => k !== T.active)], c = { ...R.ctx(keys, D.meta, T.members), live: T.live }; for (const m of T.members) { R.condition(m, c, D.meta, null, 1); for (const [p, v] of m.mine) C.setC(m, p, v); } }
 
 /* ---------- gear ---------- */
 const ER = { Xiao: 120, Neuvillette: 105, Mavuika: 100, Varesa: 100, Mualani: 100, Skirk: 100, Arlecchino: 100, Anastasya: 120, Sandrone: 110, Flins: 115, Zibai: 120, Varka: 115, Vesna: 115, YumemizukiMizuki: 130, Clorinde: 110, Alhaitham: 130, Lohen: 110, Wanderer: 110 };
@@ -155,7 +155,7 @@ const YANG = ['Xiao', 'Ganyu', 'Keqing', 'HuTao', 'Yanfei', 'Chongyun', 'Zhongli
 const SHIELDER = { Nicole: 'pyro', Ineffa: 'electro', Layla: 'cryo', Diona: 'cryo', Baizhu: 'dendro', Kirara: 'dendro', Noelle: 'geo', Zhongli: 'geo' };
 const BREAK = { cryo: { pyro: 2, electro: 1, anemo: .5, hydro: .4, geo: .5 }, pyro: { hydro: 2, electro: 1, cryo: .5, dendro: .5, anemo: .5, geo: .5 }, hydro: { electro: 1, cryo: 1, pyro: .5, dendro: .6, anemo: .5, geo: .5 }, electro: { pyro: 1, cryo: 1, dendro: 1, hydro: 1, anemo: .5, geo: .5 }, geo: { geo: 1.3 } };
 function profile(T, t) {                          // what this team brings to a boss mechanic
-  const keys = T.members.map(m => m.key), c = R.ctx(keys, D.meta), el = k => D.meta.C[k].e, hits = {}, L = T.duration; let rage = 0, rate = 0, lunarHits = 0, scE = 0;
+  const keys = T.members.map(m => m.key), c = R.ctx(keys, D.meta, T.members), el = k => D.meta.C[k].e, hits = {}, L = T.duration; let rage = 0, rate = 0, lunarHits = 0, scE = 0;
   T.members.forEach(m => { const e = el(m.key); for (const h of m.rotation) { const p = h.path.join('.'), st = cryoSt(p); if (h.path[0] !== 'reaction') { hits[e] = (hits[e] || 0) + h.weight / L; if (st && e === 'electro') scE += h.weight / L; } rate += h.weight / L; if (/lunar/i.test(p)) lunarHits += h.weight / L; rage += h.weight * (h.path[0] === 'reaction' ? (/stellar/.test(p) ? 10 : 1) : e === 'cryo' ? (c.stellar && st ? 10 : 3) : 1); } });
   t.run(t.all); const sh = t.shares(), tot = sh.reduce((a, b) => a + b, 0) || 1, by = {}; let stD = 0, lunD = 0; keys.forEach((k, i) => { by[el(k)] = (by[el(k)] || 0) + sh[i] / tot; for (const [n, w, p] of t.raw[i].hits) { if (cryoSt(p)) stD += t.v[n] * w; if (/lunar/i.test(p)) lunD += t.v[n] * w; } });
   const app = e => keys.reduce((s, k, i) => s + (el(k) !== e ? 0 : i === 0 ? 1.1 : SLOW.includes(k) ? .2 : .45), 0), els = {}; for (const e of c.els) els[e] = 1;
@@ -219,7 +219,7 @@ function spread(l, n, per) {                     // the leaders, plus leaders wi
   for (const k of pop) { add(x => !x.keys.includes(k), per); for (const j of pop) if (j > k) add(x => !x.keys.includes(k) && !x.keys.includes(j), 2); }
   add(x => R.sustain(x.keys), 12); return [...keep];
 }
-const times = (keys, o) => { const T = build(keys, D.build, { enemy: enemyOf(o), lite: 1 }); return T ? o.bosses.map(b => +fight(b, T, o.eff).t.toFixed(1)) : null; };
+const times = (keys, o) => { const T = build(keys, D.build, { enemy: enemyOf(o), lite: keys[0] === 'Xiao' ? 1 : 0 }); return T ? o.bosses.map(b => +fight(b, T, o.eff).t.toFixed(1)) : null; };
 
 /* ---------- three teams, nothing shared ---------- */
 function split(found, o) {
@@ -315,7 +315,7 @@ root.Solver = { init(d) { D = { ...d, build: d.build || {} }; cache.clear(); ret
 (function (root) {                                // one door for the worker and for the page when workers are blocked
   const S = root.Solver;
   root.Jobs = (type, a, step) => {
-    if (type === 'init') return S.init({ acc: a.acc, meta: a.meta, engine: root.GOEngine || GOEngine, build: a.build });
+    if (type === 'init') return S.init({ acc: a.acc, meta: a.meta, engine: root.GOEngine || GOEngine, build: a.build, live: a.live });
     if (type === 'build') return S.bestBuild(a.key, a.main);
     if (type === 'scan') return S.scan(a.main, a.o, step);
     if (type === 'times') return a.teams.map(k => S.times(k, a.o));

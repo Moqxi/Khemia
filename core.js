@@ -45,7 +45,7 @@ const hit = (path, weight, x = {}) => ({ path: path.split('.'), weight, bonusSta
 // Xiao: 2E Q 10 high plunges on the public clip's timing (1.185 s per plunge)
 function xiaoRotation(o = {}) {
   const N = o.plunges ?? 10, coll = o.collision ?? 0.5, R = [], X = p => 'Xiao:Xiao.' + p;
-  const fan = v => 'Furina:Furina.burstFanfare=' + v;
+  const fan = v => 'Furina:Furina.burstFanfare=' + (v + (o.fan || 0));   // Fanfare builds up; without C1 it starts 100 lower
   const pre = [fan(250), X('inBurst'), X('a1BurstStack'), X('v74c2'), 'Xianyun:Xianyun.v74shred'];
   R.push(hit('skill.press', 1, { note: 'E 1', off: [...pre, X('a4SkillStack')] }));
   R.push(hit('skill.press', 1, { note: 'E 2', off: [...pre, X('a4SkillStack') + '=1', 'Faruzan:Faruzan.a4Active'] }));
@@ -107,11 +107,11 @@ function xiaoTeam(name, mates, acc, meta, o = {}) {
     if (k === 'Xiao') { m.constellation = o.con ?? m.constellation; if (free) m.artifacts = m.artifacts.filter(a => a.slotKey !== 'goblet').concat(clone(free)); m.rotation = xiaoRotation({ ...o, stellar: mates.includes('Odette') }); }
     else m.rotation = starter(m, meta);
     allOn(m, meta);
-    if (k === 'Xiao') m.conditional.Xiao.v74 = 'on';
+    if (k === 'Xiao') m.conditional.Xiao.v74 = mates.includes('Xianyun') || mates.includes('Pingmo') ? 'on' : '';
     if (k === 'Xianyun') { m.conditional.Xianyun.v74shred = 'anemo'; m.conditional.Xianyun.a1Stacks = '2'; }
-    if (k === 'Furina') m.conditional.Furina.burstFanfare = '400';
+    if (k === 'Furina') m.conditional.Furina.burstFanfare = m.constellation ? '400' : '300';
     if (k === 'Odette') { m.conditional.Odette.a0StellarRadiance = 'ss'; }
-    if (k === 'Iansan') m.conditional.Iansan.burstNs = '54';
+    if (k === 'Iansan') m.conditional.Iansan.burstNs = '42';
     T.members.push(m);
   }
   const E = { Faruzan: 'Q', Furina: 'E Q', Iansan: 'E Q', Nicole: 'E', Odette: 'E E', Pingmo: 'E Q', Bennett: 'Q', Durin: 'E Q', Xianyun: 'E Q' };

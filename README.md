@@ -1,11 +1,15 @@
-# Khemia v6
+# Khemia v10
 
 A Stygian Onslaught optimizer for Genshin Impact, by Moqxi.
 
-Load your account from Inventory Kamera or Genshin Optimizer. Khemia tries every team your characters can make, then plans three teams for any season from 5.7 to 7.4, with the gear and the cheapest upgrades for each boss. Your file stays in your browser and is never uploaded.
+Load your account from Genshin Optimizer or Inventory Kamera, or several accounts at once. Khemia tries every team your characters can make, then plans three teams for any season from 5.7 to 7.4, with the gear and the cheapest upgrades for each boss. Your files stay in your browser and are never uploaded. When you open a team's rotations, Khemia asks KQM's database for those character names and nothing else.
+
+## Credits
 
 - Damage formulas: [Genshin Optimizer](https://github.com/frzyc/genshin-optimizer), MIT License, copyright frzyc. See `LICENSE.txt`.
+- Rotations and hit counts: [KQM Sim Database](https://db.kqm.gg/) and [Akelarre Library](https://akelarre-library.akelarretc.workers.dev/en/)
+- Xiao 7.4 calculations: [LunnoaTC](https://x.com/LunnoaTC)
 - Boss data: [Lunaris](https://lunaris.moe/leyline) and [stygian.moe](https://www.stygian.moe/)
-- Pictures load from Lunaris and Enka.Network. None are stored here.
+- Pictures load from Lunaris and [Enka.Network](https://enka.network/). None are stored here.
 
 Fan-made and free. Not affiliated with HoYoverse; game art and names belong to them.
