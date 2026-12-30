@@ -50,7 +50,7 @@ function makePool(build) {                 // damage runs in workers; if the bro
   const n = Math.max(1, Math.min(8, (navigator.hardwareConcurrency || 4) - 1)), W = [], wait = []; let id = 0, inited = false, BD = build; const cb = {};
   const pump = () => { while (wait.length) { const w = W.find(x => !x.job); if (!w) return; const j = wait.shift(); w.job = j; cb[j.id] = { j, w }; w.w.postMessage({ id: j.id, type: j.type, a: j.a }); } };
   const local = async () => { while (wait.length) { await new Promise(r => setTimeout(r, 20)); if (!inited) { window.Jobs('init', { acc, meta, build: BD, live: !leaks, mine: clears.map(c => c.keys) }); inited = true; } const j = wait.shift(); if (!j) return; try { j.ok(window.Jobs(j.type, j.a, j.step)); } catch (e) { j.no(e); } } };
-  const spawn = () => { const x = { w: new Worker(window.KWORK || 'worker.js?v=14'), job: 1 }; x.w.onmessage = e => { const d = e.data; if (d.id === 0) { if (x.job === 1) x.job = null; return pump(); } const q = cb[d.id]; if (!q) return; if (d.p !== undefined) return q.j.step && q.j.step(d.p); delete cb[d.id]; x.job = null; d.err ? q.j.no(Error(d.err)) : q.j.ok(d.ok); pump(); }; x.w.onerror = () => { if (x.job === 1) { W.splice(W.indexOf(x), 1); if (!W.length) local(); } else if (x.job) { x.job.no(Error('worker')); x.job = null; pump(); } }; x.w.postMessage({ id: 0, type: 'init', a: { acc, meta, build: BD, live: !leaks, mine: clears.map(c => c.keys) } }); W.push(x); };
+  const spawn = () => { const x = { w: new Worker(window.KWORK || 'worker.js?v=15'), job: 1 }; x.w.onmessage = e => { const d = e.data; if (d.id === 0) { if (x.job === 1) x.job = null; return pump(); } const q = cb[d.id]; if (!q) return; if (d.p !== undefined) return q.j.step && q.j.step(d.p); delete cb[d.id]; x.job = null; d.err ? q.j.no(Error(d.err)) : q.j.ok(d.ok); pump(); }; x.w.onerror = () => { if (x.job === 1) { W.splice(W.indexOf(x), 1); if (!W.length) local(); } else if (x.job) { x.job.no(Error('worker')); x.job = null; pump(); } }; x.w.postMessage({ id: 0, type: 'init', a: { acc, meta, build: BD, live: !leaks, mine: clears.map(c => c.keys) } }); W.push(x); };
   try { for (let i = 0; i < n; i++) spawn(); } catch { }
   return { run: (type, a, step) => new Promise((ok, no) => { wait.push({ id: ++id, type, a, step, ok, no }); W.length ? pump() : local(); }), builds: b => { BD = b; inited = false; W.forEach(x => x.w.postMessage({ id: 0, type: 'init', a: { acc, meta, build: BD, live: !leaks, mine: clears.map(c => c.keys) } })); }, stop: () => { W.forEach(x => x.w.terminate()); wait.length = 0; } };
 }
@@ -953,7 +953,7 @@ function send(id) {
 const EN = {}, hasQ = (n, q) => n.toLowerCase().includes(q) || !!EN[n] && EN[n].includes(q);
 function localize() {
   const l = $('lg'); l.innerHTML = I18N.LANGS.map(x => `<option value="${x[0]}"${x[0] === I18N.code ? ' selected' : ''}>${x[1]}</option>`).join(''); l.setAttribute('data-raw', '1'); const N = I18N.names; if (!N) return;
-  for (const [t, m] of [['c', meta.C], ['w', meta.W], ['a', meta.A]]) for (const k in N[t]) if (m[k]) { EN[N[t][k]] = m[k].n.toLowerCase(); m[k].n = N[t][k]; } Object.assign(SN, N.s); Object.assign(WT, N.t); Object.assign(SLN, N.p); Object.assign(TN, N.k);
+  for (const [t, m] of [['c', meta.C], ['w', meta.W], ['a', meta.A]]) for (const k in N[t]) if (m[k]) { EN[N[t][k]] = m[k].n.toLowerCase(); m[k].n = N[t][k]; } Object.assign(SN, N.s); Object.assign(WT, N.t); Object.assign(SLN, N.p); Object.assign(TN, N.k); for (const k in N.b || {}) if (B.M[k]) B.M[k].t = N.b[k];
 }
 async function start(st) {
   try {
