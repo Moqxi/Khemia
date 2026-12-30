@@ -38,6 +38,6 @@ const NUM = '([\\d.,\\u00a0\\u202f%]*\\d%?)', toRe = q => new RegExp('^' + q.spl
 function load(d) { ui = Object.create(null); pats = []; for (const k in d.ui) { const q = norm(k); if (q[0] !== '@' && /\{#?\}/.test(q)) pats.push([toRe(q), d.ui[k].replace(/\{#\}/g, '{}'), q.replace(/\{\}/g, '').length]); else ui[q] = d.ui[k]; } pats.sort((a, b) => b[2] - a[2]); I.names = d.names; memo.clear(); }
 // no flash of English while the language loads
 if (code !== 'en') { const q = document.documentElement.style, show = () => { q.opacity = ''; }; q.opacity = '0'; setTimeout(show, 2500); I.show = show; }
-I.ready = code === 'en' ? Promise.resolve() : (window.KLANG ? Promise.resolve(window.KLANG[code]) : fetch(`lang/${code}.json?v=16`).then(r => { if (!r.ok) throw 0; return r.json(); })).then(d => { load(d); if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start(); }).catch(() => { }).then(() => { if (I.show) I.show(); });
+I.ready = code === 'en' ? Promise.resolve() : (window.KLANG ? Promise.resolve(window.KLANG[code]) : fetch(`lang/${code}.json?v=17`).then(r => { if (!r.ok) throw 0; return r.json(); })).then(d => { load(d); if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start(); }).catch(() => { }).then(() => { if (I.show) I.show(); });
 I.load = load;
 })();
